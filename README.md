@@ -62,6 +62,7 @@ the COSMIIC safe ranges before using hardware on a person.
 
 ```
 ui/          PySide6 windows and screens
+assistant/   in-app help assistant (answers for the "?" help bubble)
 editor/      Beginner and Advanced program editors
 files/       ProgramFileManager (JSON save/load)
 timeseries/  time-varying stimulation patterns
@@ -231,6 +232,21 @@ which screen calls it:
 Time-series programs send one step per `time_step_ms` using a Qt timer.
 That's fine for simulated testing, but it isn't real-time accurate; real
 timing has to come from the WSS (SRS §5.1, timing tolerance still TBD).
+
+## Help assistant (Sprint 4)
+
+A round **?** in the Main Menu's bottom-right corner opens a chat panel
+(`ui/help_bubble.py`); **–** or Esc shrinks it back, and F1 or
+**Documentation / Help** opens it too. It answers how-to questions from
+built-in topics written from these docs (`assistant/knowledge.py`), and
+questions about the app right now from the Main Menu's state: "why can't I
+run?", "what's open?", "what's wrong?", "am I connected?".
+
+It runs offline and only explains: it never edits a program or talks to the
+WSS. All answers go through `HelpAssistant.answer(question, context)`, so an
+AI model could replace the matching later without changing the bubble.
+To add a topic, append a `Topic` to `assistant/knowledge.py`; the tests check
+every topic is found by its own question.
 
 ## Working as a team
 

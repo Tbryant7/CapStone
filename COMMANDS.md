@@ -409,6 +409,25 @@ python run_menu.py --fake samples\matlab\per_channel_2ch.txt
    connection (the `drop` in the terminal demo, or an unplugged WSS) removes
    Resume completely: only a restart is offered.
 
+### Sprint 4: Help assistant (the "?" bubble)
+
+```
+python run_menu.py --fake samples\unsafe_amplitude.json
+```
+
+1. A round **?** sits in the bottom-right corner, next to **Run / Execute...**.
+   Click it (or press **F1**, or **Documentation / Help**) to open the chat.
+2. Tap a suggestion, or type a question and press Enter:
+   - "Why can't I run?" lists this program's real problems
+     ("Channel 2 amplitude 40 mA is above the 3 mA limit.")
+   - "How do I make a ramp?", "How do I import a MATLAB file?",
+     "What does Resume do?", "Am I connected?"
+3. Click **–** (or press Esc) to shrink it back to the bubble. The chat is
+   kept for next time.
+
+It works offline from built-in help topics (`assistant/knowledge.py`) and
+only explains: it never changes a program or touches the WSS.
+
 ---
 
 ## 4. Test Pulse Window options
@@ -523,6 +542,7 @@ Confirm the values with COSMIIC before using real hardware.
 | `python -m pytest tests\test_execution.py` | Run / Execute screen and its safety rules |
 | `python -m pytest tests\test_resume.py` | Resume after STOP (ramp up, restart, when it isn't offered) |
 | `python -m pytest tests\test_pulse_window_gui.py` | Test Pulse Window |
+| `python -m pytest tests\test_help_assistant.py` | Help assistant and the "?" bubble |
 | `python -m pytest -k disconnect` | Only tests with "disconnect" in the name |
 | `python -m pytest -rs` | Also say why skipped tests were skipped |
 
