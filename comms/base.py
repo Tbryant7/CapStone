@@ -261,6 +261,10 @@ class CommunicationAdapter:
         """Register a callback (e.g. the GUI status bar) for state changes."""
         self._listeners.append(listener)
 
+    def remove_status_listener(self, listener: StatusListener) -> None:
+        """Unregister a callback (e.g. when its window closes). Unknown ones are ignored."""
+        self._listeners = [registered for registered in self._listeners if registered is not listener]
+
     # ---------------------------------------------------- hooks for subclasses
 
     def _do_connect(self) -> None:

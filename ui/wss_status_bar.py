@@ -96,7 +96,8 @@ class WssStatusBar(QStatusBar):
 
         self._bridge = _Bridge()
         self._bridge.changed.connect(self._on_status)
-        adapter.add_status_listener(self._bridge.changed.emit)
+        self._listener = self._bridge.changed.emit
+        adapter.add_status_listener(self._listener)
 
         self._timer = QTimer(self)
         self._timer.setInterval(check_interval_ms)
@@ -180,7 +181,9 @@ class WssStatusBar(QStatusBar):
         )
 
     def stop(self) -> None:
+        """Stop checking, and stop listening to the adapter (the window is closing)."""
         self._timer.stop()
+        self.adapter.remove_status_listener(self._listener)
 
     def _safe_ports(self) -> list[str]:
         try:

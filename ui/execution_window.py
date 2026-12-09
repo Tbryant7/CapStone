@@ -13,6 +13,8 @@ limits are confirmed (see channels/program_runner.py).
 
 from __future__ import annotations
 
+from datetime import datetime
+
 from PySide6.QtCore import QObject, Qt, QTimer, Signal
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
@@ -51,6 +53,10 @@ class _Bridge(QObject):
 
 
 class ExecutionWindow(QMainWindow):
+    #: "Last run" text for the Main Menu's recent list: sent when a run starts
+    #: ("2026-12-09 07:30") and again when it ends ("2026-12-09 07:30, Complete").
+    run_recorded = Signal(str)
+
     def __init__(self, opened, adapter: CommunicationAdapter, parent=None) -> None:
         super().__init__(parent)
         self.opened = opened
@@ -58,6 +64,7 @@ class ExecutionWindow(QMainWindow):
         self.runner = ProgramRunner(adapter, opened.program, opened.validation)
         self._log_shown = len(adapter.command_log)
         self._report_pending = False
+        self._run_started_at: datetime | None = None
 
         self.setWindowTitle("COSMIIC - Stimulation Execution / Status")
         self.setMinimumSize(760, 620)
@@ -69,7 +76,8 @@ class ExecutionWindow(QMainWindow):
 
         self._bridge = _Bridge()
         self._bridge.changed.connect(self._on_adapter_status)
-        adapter.add_status_listener(self._bridge.changed.emit)
+        self._listener = self._bridge.changed.emit
+        adapter.add_status_listener(self._listener)
 
         self.refresh()
 
@@ -209,6 +217,7 @@ class ExecutionWindow(QMainWindow):
         self._report_pending = True
         if self.runner.state is RunState.RUNNING:
             self._timer.start()
+            self._record_start()
         self.refresh()
 
     def resume(self) -> None:
@@ -220,6 +229,7 @@ class ExecutionWindow(QMainWindow):
             return
         if self.runner.state is RunState.RUNNING:
             self._timer.start()
+            self._record_start()
         self.refresh()
 
     def stop(self) -> None:
@@ -294,6 +304,22 @@ class ExecutionWindow(QMainWindow):
             self.reason_label.setText(reason)
         self._refresh_log()
         self._update_run_report()
+        self._record_end()
+
+    # ------------------------------------------------------------ last run
+
+    def _record_start(self) -> None:
+        self._run_started_at = datetime.now()
+        self.run_recorded.emit(f"{self._run_started_at:%Y-%m-%d %H:%M}")
+
+    def _record_end(self) -> None:
+        """Once a run has ended, send when it ran and how it ended."""
+        if self._run_started_at is None or self.runner.state not in (
+            RunState.COMPLETE, RunState.STOPPED, RunState.ERROR
+        ):
+            return
+        started, self._run_started_at = self._run_started_at, None
+        self.run_recorded.emit(f"{started:%Y-%m-%d %H:%M}, {self.runner.state.value}")
 
     def _update_run_report(self) -> None:
         state = self.runner.state
@@ -352,6 +378,8 @@ class ExecutionWindow(QMainWindow):
         self._timer.stop()
         if self.runner.state is RunState.RUNNING:
             self.runner.stop("Stopped: execution screen closed.")
+        self._record_end()
+        self.adapter.remove_status_listener(self._listener)
         self.wss_status_bar.stop()
         super().closeEvent(event)
 

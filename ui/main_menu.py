@@ -523,6 +523,17 @@ class MainMenuWindow(QMainWindow):
             str(Path(opened.path).resolve()),
         )
 
+    def _record_last_run(self, opened, text: str) -> None:
+        """Update "Last run" in the recent list when a program runs."""
+        if not opened.path:
+            return  # never saved, so it isn't in the recent list
+        self._save_recent_program(
+            opened.program.name,
+            opened.program.description or "No description",
+            text,
+            str(Path(opened.path).resolve()),
+        )
+
     def open_new_program_screen(self) -> None:
         """Show the New Program screen. A saved program opens here, ready to edit."""
         if self._advanced_mode:
@@ -611,6 +622,9 @@ class MainMenuWindow(QMainWindow):
         # that was validated and handed to the runner.
         snapshot = type(opened)(copy.deepcopy(opened.program), opened.validation, opened.path)
         self.execution_window = ExecutionWindow(snapshot, self.adapter)
+        self.execution_window.run_recorded.connect(
+            lambda text, program=snapshot: self._record_last_run(program, text)
+        )
         self.execution_window.show()
         self.execution_window.raise_()
 
