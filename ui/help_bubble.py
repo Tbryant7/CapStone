@@ -52,7 +52,7 @@ STYLE = f"""
     font-size: 22px; font-weight: bold;
 }}
 #helpBubbleButton:hover {{ background: #3d5670; }}
-#helpPanel {{ background: white; border: 1px solid #c5ced8; border-radius: 10px; }}
+#helpPanel {{ background: white; border: 1px solid #9aa8b6; border-radius: 10px; }}
 #helpHeader {{ background: {NAVY}; border-top-left-radius: 10px; border-top-right-radius: 10px; }}
 #helpTitle {{ color: white; font-size: 15px; font-weight: bold; }}
 #helpSubtitle {{ color: #c9d6e3; font-size: 12px; }}
@@ -62,6 +62,18 @@ STYLE = f"""
 }}
 #helpMinimize:hover {{ background: #3d5670; }}
 #helpTranscript {{ border: none; background: white; color: #222222; font-size: 13px; }}
+/* Drawn by us so it is always visible (the Windows 11 style hides it until hover). */
+#helpTranscript QScrollBar:vertical {{ background: #eeeeee; width: 12px; margin: 0; border: none; }}
+#helpTranscript QScrollBar::handle:vertical {{
+    background: #9e9e9e; min-height: 30px; border-radius: 5px; margin: 1px;
+}}
+#helpTranscript QScrollBar::handle:vertical:hover {{ background: #757575; }}
+#helpTranscript QScrollBar::add-line:vertical, #helpTranscript QScrollBar::sub-line:vertical {{
+    height: 0; border: none; background: none;
+}}
+#helpTranscript QScrollBar::add-page:vertical, #helpTranscript QScrollBar::sub-page:vertical {{
+    background: none;
+}}
 #helpSuggestion {{
     background: #e8f3f1; color: {TEAL}; border: 1px solid #b9dad4; border-radius: 12px;
     padding: 4px 10px; text-align: left; font-size: 12px;
@@ -112,7 +124,8 @@ class HelpBubble(QWidget):
         self.panel = QFrame()
         self.panel.setObjectName("helpPanel")
         self.panel.setFixedSize(PANEL_WIDTH, PANEL_HEIGHT)
-        self.panel.setGraphicsEffect(_shadow())
+        # No drop shadow here: a graphics effect on a widget that contains a
+        # scroll area breaks scrolling and repainting on Windows.
         panel_layout = QVBoxLayout(self.panel)
         panel_layout.setContentsMargins(0, 0, 0, 10)
         panel_layout.setSpacing(8)
@@ -144,6 +157,14 @@ class HelpBubble(QWidget):
         self.transcript = QTextBrowser()
         self.transcript.setObjectName("helpTranscript")
         self.transcript.setOpenLinks(False)
+        self.transcript.setReadOnly(True)
+        # Scroll up and down through the whole conversation: an always-visible
+        # bar, mouse wheel / touchpad, and the keyboard (PgUp / PgDn).
+        self.transcript.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOn)
+        self.transcript.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.transcript.setLineWrapMode(QTextBrowser.WidgetWidth)
+        self.transcript.verticalScrollBar().setSingleStep(20)
+        self.transcript.setFocusPolicy(Qt.StrongFocus)
         self.transcript.document().setDocumentMargin(10)
         panel_layout.addWidget(self.transcript, 1)
 
