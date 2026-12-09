@@ -168,3 +168,42 @@ QLineEdit, QSpinBox, QDoubleSpinBox {
 QLineEdit:focus, QSpinBox:focus, QDoubleSpinBox:focus {
     border: 2px solid #4d83b7;
 }
+
+/* The scrolling menu area and the pinned Run row keep the white background. */
+QScrollArea#mainMenuScroll,
+QScrollArea#mainMenuScroll > QWidget,
+#mainMenuBody,
+#runBar {
+    background-color: #ffffff;
+    border: none;
+}
+
+QScrollArea#mainMenuScroll QScrollBar:vertical {
+    background: #eeeeee;
+    width: 12px;
+    margin: 0px;
+    border: none;
+}
+
+QScrollArea#mainMenuScroll QScrollBar::handle:vertical {
+    background: #9e9e9e;
+    min-height: 30px;
+    border-radius: 5px;
+    margin: 1px;
+}
+
+QScrollArea#mainMenuScroll QScrollBar::handle:vertical:hover {
+    background: #757575;
+}
+
+QScrollArea#mainMenuScroll QScrollBar::add-line:vertical,
+QScrollArea#mainMenuScroll QScrollBar::sub-line:vertical {
+    height: 0px;
+    border: none;
+    background: none;
+}
+
+QScrollArea#mainMenuScroll QScrollBar::add-page:vertical,
+QScrollArea#mainMenuScroll QScrollBar::sub-page:vertical {
+    background: none;
+}

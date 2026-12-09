@@ -12,6 +12,7 @@ from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QFileDialog,
+    QFrame,
     QGridLayout,
     QGroupBox,
     QHBoxLayout,
@@ -20,6 +21,7 @@ from PySide6.QtWidgets import (
     QMainWindow,
     QMessageBox,
     QPushButton,
+    QScrollArea,
     QStackedWidget,
     QVBoxLayout,
     QWidget,
@@ -57,7 +59,9 @@ class MainMenuWindow(QMainWindow):
         self._advanced_loaded = False
 
         self.setWindowTitle("COSMIIC - Main Menu")
-        self.setMinimumSize(900, 820)
+        # Small enough for a laptop screen with Windows display scaling; when
+        # the window is shorter than the menu, the menu scrolls (see _build).
+        self.setMinimumSize(900, 600)
         self.resize(980, 900)
 
         self._recent_programs = []
@@ -65,6 +69,7 @@ class MainMenuWindow(QMainWindow):
 
         self._build()
         self._load_recent_programs()
+        self._fit_to_screen()
 
     def _build(self) -> None:
         root = QWidget(self)
@@ -81,6 +86,7 @@ class MainMenuWindow(QMainWindow):
 
         # Main content
         body = QWidget()
+        body.setObjectName("mainMenuBody")
         body_layout = QVBoxLayout(body)
         body_layout.setContentsMargins(15, 10, 15, 10)
         body_layout.setSpacing(10)
@@ -202,7 +208,10 @@ class MainMenuWindow(QMainWindow):
         self.new_program_window = None
 
         # Open the Execution / Status screen (SDS Screen 4) for this program.
-        run_row = QHBoxLayout()
+        run_bar = QWidget()
+        run_bar.setObjectName("runBar")
+        run_row = QHBoxLayout(run_bar)
+        run_row.setContentsMargins(15, 6, 15, 10)
         self.run_hint = QLabel("Open a program to run it.")
         self.run_hint.setObjectName("runHint")
         self.run_hint.setWordWrap(True)
@@ -214,10 +223,19 @@ class MainMenuWindow(QMainWindow):
         run_row.addWidget(self.run_button)
         # Room for the help bubble, which floats in the bottom-right corner.
         run_row.addSpacing(RESERVED_WIDTH - 15)
-        body_layout.addLayout(run_row)
+        # The Run row stays pinned below the scrolling menu (added after it).
         self.execution_window = None
 
-        layout.addWidget(body, 1)
+        # The menu scrolls when the window is too short for it, instead of
+        # squeezing the panels until their text overlaps (e.g. on a laptop
+        # with Windows display scaling).
+        self._body_scroll = QScrollArea()
+        self._body_scroll.setObjectName("mainMenuScroll")
+        self._body_scroll.setWidgetResizable(True)
+        self._body_scroll.setFrameShape(QFrame.NoFrame)
+        self._body_scroll.setWidget(body)
+        layout.addWidget(self._body_scroll, 1)
+        layout.addWidget(run_bar)
 
         # WSS status bar (SDS Screen 1: "a persistent status bar confirms
         # the WSS connection and channel count"). Without an adapter the
@@ -276,6 +294,15 @@ class MainMenuWindow(QMainWindow):
         self._body_layout.setStretchFactor(self.advanced_editor, 3 if advanced else 2)
         self.setWindowTitle("COSMIIC - Advanced Mode" if advanced else "COSMIIC - Main Menu")
         self._update_run_button()
+
+    def _fit_to_screen(self) -> None:
+        """Open no bigger than the screen's free area (taskbar excluded)."""
+        screen = self.screen()
+        if screen is None:
+            return
+        free = screen.availableGeometry()
+        frame = 40  # title bar and borders
+        self.resize(min(self.width(), free.width()), min(self.height(), max(free.height() - frame, 600)))
 
     def open_help(self) -> None:
         """Documentation / Help: open the help assistant."""
