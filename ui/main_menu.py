@@ -8,6 +8,7 @@ import json
 from pathlib import Path
 
 from PySide6.QtCore import Qt
+from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QFileDialog,
@@ -24,10 +25,12 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from assistant import AppContext
 from channels import channel_mismatch_message, program_channel_numbers, unavailable_channels
 from comms import CommunicationAdapter
 from files import ProgramFileError, ProgramFileManager
 from editor.advanced_editor import AdvancedEditor
+from ui.help_bubble import RESERVED_WIDTH, HelpBubble
 from ui.program_panel import ProgramPanel
 from ui.wss_status_bar import WssStatusBar
 
@@ -209,6 +212,8 @@ class MainMenuWindow(QMainWindow):
         self.run_button.setEnabled(False)
         self.run_button.clicked.connect(self.open_execution_screen)
         run_row.addWidget(self.run_button)
+        # Room for the help bubble, which floats in the bottom-right corner.
+        run_row.addSpacing(RESERVED_WIDTH - 15)
         body_layout.addLayout(run_row)
         self.execution_window = None
 
@@ -230,6 +235,10 @@ class MainMenuWindow(QMainWindow):
         self._pages.addWidget(self._main_menu_page)
         self.setCentralWidget(self._pages)
 
+        # Help assistant: a "?" bubble in the corner that opens a chat panel.
+        self.help_bubble = HelpBubble(self._pages, context_provider=self.help_context)
+        QShortcut(QKeySequence(Qt.Key_F1), self, self.help_bubble.toggle)
+
         # Load all styling from the separate QSS file
         if STYLE_FILE.exists():
             with STYLE_FILE.open("r", encoding="utf-8") as file:
@@ -243,7 +252,7 @@ class MainMenuWindow(QMainWindow):
 
         # Connect the four buttons
         self.new_button.clicked.connect(self.open_new_program_screen)
-        self.help_button.clicked.connect(self._coming_soon)
+        self.help_button.clicked.connect(self.open_help)
         self.import_button.clicked.connect(self._choose_program_file)
         self.open_button.clicked.connect(self._open_selected_program)
 
@@ -268,13 +277,43 @@ class MainMenuWindow(QMainWindow):
         self.setWindowTitle("COSMIIC - Advanced Mode" if advanced else "COSMIIC - Main Menu")
         self._update_run_button()
 
-    def _coming_soon(self) -> None:
-        """Show a placeholder for future features."""
-        QMessageBox.information(
-            self,
-            "Coming soon",
-            "Coming soon",
-        )
+    def open_help(self) -> None:
+        """Documentation / Help: open the help assistant."""
+        self.help_bubble.expand()
+
+    def help_context(self) -> AppContext:
+        """What the help assistant needs to know about the app right now."""
+        context = AppContext(mode="Advanced" if self._advanced_mode else "Beginner")
+        opened = None
+        if self._advanced_mode:
+            if self.advanced_editor.has_program:
+                program = self.advanced_editor.program()
+                validation = self.file_manager.engine.validate(program)
+                opened = (program, validation, self.advanced_editor.path)
+        elif self.program_panel.opened is not None:
+            current = self.program_panel.opened
+            opened = (current.program, current.validation, current.path)
+        if opened is not None:
+            program, validation, path = opened
+            context.program_name = program.name or (Path(path).stem if path else "Untitled program")
+            context.file_name = Path(path).name if path else None
+            context.channels = program_channel_numbers(program)
+            context.validation_passed = validation.is_valid
+            context.problems = list(validation.failed_parameters)
+            series = max((c.time_series for c in program.channels), key=len, default=[])
+            if len(series) > 1:
+                context.time_series_points = len(series)
+                context.duration_s = series[-1].time_s
+                context.time_step_ms = program.time_step_ms
+        context.can_run = self.run_button.isEnabled()
+        context.run_reason = "" if context.can_run else self.run_hint.text()
+        if self.adapter is not None:
+            context.connected = self.adapter.is_connected
+            context.simulated = self.adapter.mode != "hardware"
+            context.device_channels = self.adapter.channel_count() if context.connected else None
+            if self.wss_status_bar is not None:
+                context.connection_text = self.wss_status_bar.state_label.text()
+        return context
 
     def _load_recent_programs(self) -> None:
         """Read saved recent programs and display them."""
