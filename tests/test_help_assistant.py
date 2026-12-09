@@ -370,3 +370,48 @@ def test_main_menu_context_with_nothing_open(menu):
     window, _ = menu
     context = window.help_context()
     assert context.program_name is None and context.connected is False
+
+
+def test_long_chats_scroll_with_bar_wheel_and_keyboard(host, app):
+    from PySide6.QtCore import QPoint, QPointF, Qt
+    from PySide6.QtGui import QWheelEvent
+    from PySide6.QtTest import QTest
+
+    bubble = make_bubble(host)
+    bubble.expand()
+    for question in ("how do I make a ramp", "what units do files use", "how do I import a MATLAB file",
+                     "what does Resume do", "how do I save", "which file layouts can I import"):
+        bubble.ask(question)
+        app.processEvents()
+    bar = bubble.transcript.verticalScrollBar()
+    assert bubble.transcript.verticalScrollBarPolicy() == Qt.ScrollBarAlwaysOn
+    assert bar.isVisible()
+    assert bar.maximum() > 0  # more chat than fits: it scrolls
+
+    bar.setValue(bar.maximum())
+    viewport = bubble.transcript.viewport()
+    center = QPointF(viewport.width() / 2, viewport.height() / 2)
+    wheel_up = QWheelEvent(center, viewport.mapToGlobal(center), QPoint(), QPoint(0, 120),
+                           Qt.NoButton, Qt.NoModifier, Qt.NoScrollPhase, False)
+    app.sendEvent(viewport, wheel_up)
+    assert bar.value() < bar.maximum()  # mouse wheel / touchpad scrolls up
+
+    bar.setValue(bar.maximum())
+    QTest.keyClick(bubble.transcript, Qt.Key_PageUp)
+    assert bar.value() < bar.maximum()  # Page Up too
+
+    bar.setValue(0)
+    assert "I can help you use the app" in bubble.transcript.toPlainText()  # the start is still there
+
+
+def test_panel_has_no_graphics_effect():
+    """A graphics effect on the panel breaks scrolling and repainting on Windows."""
+    from PySide6.QtWidgets import QApplication, QWidget
+
+    QApplication.instance() or QApplication([])
+    from ui.help_bubble import HelpBubble
+
+    host = QWidget()
+    bubble = HelpBubble(host)
+    assert bubble.panel.graphicsEffect() is None
+    host.close()
